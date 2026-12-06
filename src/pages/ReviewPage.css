@@ -1,0 +1,258 @@
+.review__presenter {
+    display: grid;
+    gap: 14px;
+    align-items: start;
+    padding: 14px 16px;
+    border: 2px solid var(--accent);
+}
+
+.review__presentation-image {
+    display: block;
+    width: 100%;
+    max-height: 260px;
+    object-fit: contain;
+    border-radius: var(--radius-small);
+    background: var(--surface-2);
+}
+
+.review__presenter-content {
+    display: grid;
+    gap: 16px;
+    align-items: start;
+    min-width: 0;
+}
+
+.review__project-image {
+    display: block;
+    width: 50%;
+    max-height: 130px;
+    justify-self: center;
+    object-fit: contain;
+    border-radius: var(--radius-small);
+    background: var(--surface-2);
+}
+
+.review__project-info {
+    min-width: 0;
+}
+
+.review__presenter-identity {
+    display: grid;
+    justify-items: center;
+    align-self: center;
+    align-content: center;
+    gap: 4px;
+    min-width: 0;
+    text-align: center;
+}
+
+.review__presenter-name {
+    margin: 0;
+    font-family: var(--font-display);
+    font-weight: 600;
+    font-size: 1.25rem;
+    line-height: 1.2;
+    overflow-wrap: anywhere;
+}
+
+.review__presenter-project-title {
+    margin: 0;
+    overflow-wrap: anywhere;
+}
+
+.review__presenter .btn {
+    max-width: 100%;
+    white-space: normal;
+}
+
+.review__presenter-list {
+    display: grid;
+    gap: 10px;
+    list-style: none;
+    margin: 0;
+    padding: 0;
+}
+
+.review__session-image {
+    display: block;
+    width: 112.5px;
+    max-width: 100%;
+    height: auto;
+    margin-inline: auto;
+    object-fit: contain;
+}
+
+@media (min-width: 700px) {
+    .review__presenter-content--details {
+        grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.2fr);
+    }
+
+    .review__presenter-content--project-image {
+        grid-template-columns: minmax(0, 1fr) minmax(140px, 1fr);
+    }
+
+    .review__presenter-content--details.review__presenter-content--project-image {
+        grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.3fr) minmax(140px, 1fr);
+    }
+}
+
+.review__presenter-choice {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    width: 100%;
+    min-height: 76px;
+    padding: 12px;
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    background: var(--surface);
+    color: var(--text);
+    box-shadow: var(--shadow);
+    text-align: left;
+    cursor: pointer;
+}
+
+.review__presenter-choice:hover:not(:disabled) {
+    border-color: var(--accent);
+    background: var(--surface-2);
+}
+
+.review__presenter-choice:focus-visible {
+    outline: 3px solid var(--accent);
+    outline-offset: 2px;
+}
+
+.review__presenter-choice:disabled {
+    cursor: default;
+    opacity: 0.75;
+}
+
+.review__presenter-choice-copy {
+    display: grid;
+    gap: 2px;
+    min-width: 0;
+    flex: 1;
+    overflow-wrap: anywhere;
+}
+
+.review__presenter-choice-name {
+    font-weight: 700;
+    font-family: var(--font-display);
+}
+
+.review__presenter-choice-status {
+    color: var(--text-muted);
+    font-size: 0.82rem;
+}
+
+.review__presenter-choice-arrow {
+    color: var(--accent);
+    font-size: 1.8rem;
+    line-height: 1;
+}
+
+.review-intro {
+    position: fixed;
+    z-index: 1000;
+    inset: 0;
+    display: grid;
+    place-items: center;
+    overflow: hidden;
+    background: var(--bg);
+    animation: review-intro-fade 2.5s ease forwards;
+}
+
+.review-intro__stage {
+    position: relative;
+    display: grid;
+    width: 112px;
+    height: 112px;
+    place-items: center;
+}
+
+.review-intro__ring {
+    position: absolute;
+    inset: 0;
+    border: 2px solid var(--brand-yellow);
+    border-radius: 50%;
+    opacity: 0;
+    animation: review-intro-ring 1.8s ease-out infinite;
+}
+
+.review-intro__ring:nth-child(2) {
+    animation-delay: 0.6s;
+}
+
+.review-intro__ring:nth-child(3) {
+    animation-delay: 1.2s;
+}
+
+.review-intro__logo {
+    z-index: 1;
+    width: 88px;
+    height: 88px;
+    border-radius: 50%;
+    object-fit: cover;
+    background: #fff;
+    box-shadow: var(--shadow);
+}
+
+@keyframes review-intro-ring {
+    0% {
+        opacity: 0.75;
+        transform: scale(0.75);
+    }
+
+    100% {
+        opacity: 0;
+        transform: scale(2.8);
+    }
+}
+
+@keyframes review-intro-fade {
+    0%,
+    68% {
+        opacity: 1;
+    }
+
+    100% {
+        opacity: 0;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .review-intro {
+        animation-duration: 0.9s;
+    }
+
+    .review-intro__ring {
+        animation: none;
+        opacity: 0.2;
+        transform: none;
+    }
+}
+
+/* The presenter's own description: plain text, never HTML. */
+.review__presenter-description {
+    margin: 0;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+}
+
+.review__presenter-link {
+    margin-top: 4px;
+    overflow-wrap: anywhere;
+}
+
+.review__presenter-link a {
+    font-weight: 700;
+    /* A comfortable tap target without changing the layout. */
+    display: inline-block;
+    padding: 6px 0;
+}
+
+.review__confirm {
+    padding: 10px 14px;
+    border-radius: var(--radius-small);
+    background: var(--surface-2);
+}

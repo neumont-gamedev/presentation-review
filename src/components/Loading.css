@@ -1,0 +1,37 @@
+.loading {
+    display: flex;
+    justify-content: center;
+    gap: 10px;
+    padding: 48px 0;
+}
+
+.loading__dot {
+    width: 14px;
+    height: 14px;
+    border-radius: 50%;
+    background: var(--accent);
+    animation: loading-bounce 1s infinite ease-in-out;
+}
+
+.loading__dot:nth-child(2) {
+    background: var(--star);
+    animation-delay: 0.15s;
+}
+
+.loading__dot:nth-child(3) {
+    background: var(--success);
+    animation-delay: 0.3s;
+}
+
+@keyframes loading-bounce {
+    0%,
+    80%,
+    100% {
+        transform: translateY(0);
+        opacity: 0.5;
+    }
+    40% {
+        transform: translateY(-10px);
+        opacity: 1;
+    }
+}

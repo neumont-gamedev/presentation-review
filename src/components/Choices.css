@@ -1,0 +1,218 @@
+.choice {
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    background: var(--surface);
+    padding: 14px 14px 12px;
+    margin: 0;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.choice[aria-invalid='true'] {
+    border-color: var(--danger);
+    box-shadow: 0 0 0 1px var(--danger);
+}
+
+.choice__legend {
+    font-family: var(--font-display);
+    font-weight: 600;
+    font-size: 1.05rem;
+    padding: 0;
+    float: left; /* keeps the legend inside the padding box across browsers */
+    width: 100%;
+}
+
+.choice__desc {
+    clear: both;
+    color: var(--text-muted);
+    font-size: 0.9rem;
+}
+
+.choice__options {
+    display: grid;
+    grid-template-columns: repeat(5, minmax(44px, 1fr)) minmax(88px, 1.6fr);
+    gap: 6px;
+}
+
+@media (max-width: 400px) {
+    .choice__options {
+        grid-template-columns: repeat(5, minmax(44px, 1fr));
+    }
+    .choice__option--na {
+        grid-column: 1 / -1;
+    }
+}
+
+.choice__option {
+    position: relative;
+    display: block;
+}
+
+.choice__option input,
+.stars__star input {
+    position: absolute;
+    opacity: 0;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    margin: 0;
+    cursor: pointer;
+    /* Above the face/glyph, which gets a transform (and so a stacking context) on hover. */
+    z-index: 1;
+}
+
+.choice__face {
+    display: grid;
+    place-items: center;
+    min-height: 44px;
+    height: 100%;
+    padding: 4px;
+    border-radius: var(--radius-small);
+    border: 2px solid var(--border);
+    background: var(--surface);
+    font-weight: 800;
+    text-align: center;
+    line-height: 1.1;
+    cursor: pointer;
+    transition: background 120ms ease, border-color 120ms ease;
+}
+
+.choice__option--na .choice__face {
+    font-size: 0.85rem;
+}
+
+.choice__option--score[data-score='1'] {
+    --score-bg: #fecaca;
+    --score-border: #dc2626;
+    --score-ink: #450a0a;
+}
+
+.choice__option--score[data-score='2'] {
+    --score-bg: #fed7aa;
+    --score-border: #ea580c;
+    --score-ink: #431407;
+}
+
+.choice__option--score[data-score='3'] {
+    --score-bg: #fef08a;
+    --score-border: #ca8a04;
+    --score-ink: #422006;
+}
+
+.choice__option--score[data-score='4'] {
+    --score-bg: #d9f99d;
+    --score-border: #65a30d;
+    --score-ink: #1a2e05;
+}
+
+.choice__option--score[data-score='5'] {
+    --score-bg: #bbf7d0;
+    --score-border: #16a34a;
+    --score-ink: #052e16;
+}
+
+.choice__option--score .choice__face {
+    background: var(--score-bg);
+    border-color: var(--score-border);
+    color: var(--score-ink);
+}
+
+.choice__num {
+    font-size: 1.15rem;
+}
+
+.choice__option input:checked + .choice__face {
+    background: var(--accent);
+    border-color: var(--accent);
+    color: var(--accent-ink);
+}
+
+.choice__option--score input:checked + .choice__face {
+    background: var(--score-bg);
+    border-color: var(--score-ink);
+    color: var(--score-ink);
+    box-shadow: 0 0 0 2px var(--surface), 0 0 0 4px var(--score-border);
+}
+
+.choice__option--na input:checked + .choice__face {
+    background: var(--surface-2);
+    border-color: var(--text-muted);
+    color: var(--text);
+}
+
+.choice__option input:focus-visible + .choice__face,
+.stars__star input:focus-visible ~ .stars__glyph {
+    outline: 3px solid var(--focus);
+    outline-offset: 2px;
+}
+
+.choice__picked {
+    font-size: 0.9rem;
+    color: var(--text-muted);
+    font-weight: 700;
+}
+
+.choice__picked--score {
+    height: 1.4em;
+    overflow: hidden;
+    line-height: 1.4;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.stars {
+    display: flex;
+    justify-content: center;
+    gap: 4px;
+}
+
+.stars__star {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    min-width: 48px;
+    min-height: 56px;
+    cursor: pointer;
+}
+
+.stars__glyph {
+    font-size: 2.8rem;
+    line-height: 1;
+    color: var(--star-empty);
+    border-radius: 8px;
+    transition: color 120ms ease, transform 120ms ease;
+}
+
+.stars__star--on .stars__glyph {
+    color: var(--star);
+}
+
+.stars__star:hover .stars__glyph {
+    transform: scale(1.08);
+}
+
+.stars__num {
+    font-size: 0.8rem;
+    font-weight: 800;
+    color: var(--text-muted);
+}
+
+.choice__required {
+    display: block;
+    font-weight: 700;
+}
+
+/* Yes / No / Not observed: three equal buttons (two when always answered). */
+.choice__options--yesno {
+    grid-template-columns: repeat(auto-fit, minmax(72px, 1fr));
+}
+
+@media (max-width: 400px) {
+    .choice__options--yesno {
+        grid-template-columns: 1fr 1fr;
+    }
+}
+

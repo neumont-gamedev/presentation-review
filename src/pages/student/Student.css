@@ -1,0 +1,32 @@
+/* Student page (#/me). */
+
+.student-list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: grid;
+    gap: 16px;
+}
+
+.student-card__title {
+    font-size: 1.2rem;
+    overflow-wrap: anywhere;
+}
+
+.student-card__name {
+    font-weight: 800;
+    font-size: 1.1rem;
+    margin: 0;
+    overflow-wrap: anywhere;
+}
+
+/* The file input is hidden inside its label, which looks like a button: show focus on the label. */
+label.btn:focus-within {
+    outline: 3px solid var(--accent);
+    outline-offset: 2px;
+}
+
+.btn--disabled {
+    opacity: 0.5;
+    pointer-events: none;
+}

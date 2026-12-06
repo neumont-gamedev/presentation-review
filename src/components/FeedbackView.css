@@ -1,0 +1,82 @@
+.feedback__project {
+    font-weight: 700;
+    color: var(--text-muted);
+}
+
+.feedback__overall {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+}
+
+.feedback__big {
+    font-family: var(--font-display);
+    font-size: 2.4rem;
+    font-weight: 600;
+}
+
+.feedback__star {
+    color: var(--star);
+}
+
+.feedback__criteria,
+.feedback__comments {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: grid;
+    gap: 10px;
+}
+
+.feedback__criterion {
+    display: grid;
+    gap: 10px;
+    padding: 16px;
+}
+
+@media (min-width: 560px) {
+    .feedback__criterion {
+        grid-template-columns: 1fr 220px;
+        align-items: center;
+    }
+}
+
+.feedback__score {
+    display: grid;
+    gap: 6px;
+}
+
+.feedback__mean {
+    font-family: var(--font-display);
+    font-size: 1.5rem;
+    font-weight: 600;
+}
+
+.feedback__insufficient {
+    color: var(--text-muted);
+    font-weight: 700;
+    font-style: italic;
+}
+
+.feedback__comments li {
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    padding: 14px 16px;
+}
+
+/* % yes as a simple bar: the filled part is "yes". */
+.feedback__yesbar {
+    height: 12px;
+    border-radius: 999px;
+    background: var(--surface-2);
+    border: 1px solid var(--border);
+    overflow: hidden;
+}
+
+.feedback__yesbar span {
+    display: block;
+    height: 100%;
+    background: var(--accent);
+}

@@ -1,0 +1,6 @@
+{
+  "projects": {
+    "default": "demo-presentation-review",
+    "prod": "presentation-review-d7c78"
+  }
+}

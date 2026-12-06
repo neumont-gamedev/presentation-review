@@ -1,0 +1,342 @@
+rules_version = '2';
+
+// These rules are the server (see CLAUDE.md). Nothing is world-readable.
+//   Instructors (Google sign-in, owner or on instructors/) see only their own classes and sessions.
+//   Reviewers (anonymous sign-in) hold a grant for one session and can only read that session's
+//   active presenters, their own grant and their own reviews, and create one review per presenter.
+//   Presenters read a published snapshot by the hash of their link's token, while it's unexpired.
+//   Students (Google, @student.neumont.edu) see the sessions they present in and edit their own
+//   presenter name, project title and description while the session is draft or open.
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    function me() {
+      return request.auth.uid;
+    }
+
+    // The owner can always get in and manages the instructors list. Keep in sync with
+    // OWNER_EMAILS in src/data/auth.ts.
+    function isOwner() {
+      return signedIn()
+        && request.auth.token.email_verified == true
+        && request.auth.token.email in ['rmaple@neumont.edu'];
+    }
+
+    function isInstructor() {
+      return isOwner() || (
+        signedIn()
+        && request.auth.token.email_verified == true
+        && request.auth.token.email is string
+        && exists(/databases/$(database)/documents/instructors/$(request.auth.token.email))
+      );
+    }
+
+    // Length in Unicode code points, like the client (src/data/validation.ts). size() counts UTF-16
+    // units, so subtract one per astral character (emoji etc.). The regex is the literal range
+    // U+10000 to U+10FFFF (rules strings have no hex escapes). The '.' stops split() from
+    // dropping trailing empty strings. Covered by rules/rules.test.ts (AC-06).
+    function codePoints(s) {
+      return s.size() - ((s + '.').split('[𐀀-􏿿]').size() - 1);
+    }
+
+    // A student's Google account. The roster's student id is the email's username.
+    function isStudent() {
+      return signedIn()
+        && request.auth.token.email_verified == true
+        && request.auth.token.email is string
+        && request.auth.token.email.lower().matches('[^@]+@student[.]neumont[.]edu');
+    }
+
+    function studentId() {
+      return request.auth.token.email.lower().split('@')[0];
+    }
+
+    // Trimmed text, min..max code points.
+    function validText(v, min, max) {
+      return v is string && v == v.trim() && codePoints(v) >= min && codePoints(v) <= max;
+    }
+
+    function sessionPath(sid) {
+      return /databases/$(database)/documents/sessions/$(sid);
+    }
+
+    // Owns the session before or after this write (batches create a session and its children together).
+    function ownsSession(sid) {
+      return isInstructor() && (
+        (exists(sessionPath(sid)) && get(sessionPath(sid)).data.ownerUid == me())
+        || (existsAfter(sessionPath(sid)) && getAfter(sessionPath(sid)).data.ownerUid == me())
+      );
+    }
+
+    function classPath(cid) {
+      return /databases/$(database)/documents/classes/$(cid);
+    }
+
+    function ownsClass(cid) {
+      return isInstructor() && (
+        (exists(classPath(cid)) && get(classPath(cid)).data.ownerUid == me())
+        || (existsAfter(classPath(cid)) && getAfter(classPath(cid)).data.ownerUid == me())
+      );
+    }
+
+    match /instructors/{email} {
+      allow read: if isInstructor() || (signedIn() && request.auth.token.email == email);
+      allow write: if isOwner();
+    }
+
+    match /classes/{cid} {
+      allow read: if isInstructor() && resource.data.ownerUid == me();
+      allow create: if isInstructor() && request.resource.data.ownerUid == me();
+      allow update: if isInstructor() && resource.data.ownerUid == me() && request.resource.data.ownerUid == me();
+      allow delete: if isInstructor() && resource.data.ownerUid == me();
+
+      match /students/{studentId} {
+        allow read, write: if ownsClass(cid);
+      }
+    }
+
+    // An instructor's own review templates and question bank (src/data/rubric.ts). Private to
+    // them; sessions copy a template's questions, so these never affect collected reviews.
+    match /templates/{tid} {
+      allow read, delete: if isInstructor() && resource.data.ownerUid == me();
+      allow create: if isInstructor() && request.resource.data.ownerUid == me();
+      allow update: if isInstructor() && resource.data.ownerUid == me() && request.resource.data.ownerUid == me();
+    }
+
+    match /questions/{key} {
+      allow read, delete: if isInstructor() && resource.data.ownerUid == me();
+      allow create: if isInstructor() && request.resource.data.ownerUid == me()
+        && key.matches('q[a-z0-9]{9}'); // newQuestionKey(): random, so instructors never collide
+      allow update: if isInstructor() && resource.data.ownerUid == me() && request.resource.data.ownerUid == me();
+    }
+
+    // A join link's lookup doc: anyone signed in who knows the token can read it (never list).
+    // It carries only what the join page shows before the reviewer starts.
+    match /joinTokens/{token} {
+      allow get: if signedIn();
+      allow create, update: if isInstructor()
+        && token.size() >= 40
+        && request.resource.data.keys().hasOnly(['sessionId', 'generation', 'title', 'description'])
+        && (resource == null || resource.data.sessionId == request.resource.data.sessionId)
+        && getAfter(sessionPath(request.resource.data.sessionId)).data.ownerUid == me();
+      allow delete: if isInstructor() && get(sessionPath(resource.data.sessionId)).data.ownerUid == me();
+    }
+
+    // A published snapshot, keyed by SHA-256 of the presenter link's token.
+    match /feedback/{hash} {
+      allow get: if resource.data.expiresAt > request.time;
+      allow create, update: if isInstructor()
+        && request.resource.data.keys().hasOnly(['sessionId', 'snapshot', 'expiresAt'])
+        && request.resource.data.expiresAt is timestamp
+        && (resource == null || resource.data.sessionId == request.resource.data.sessionId)
+        && getAfter(sessionPath(request.resource.data.sessionId)).data.ownerUid == me();
+      allow delete: if isInstructor() && get(sessionPath(resource.data.sessionId)).data.ownerUid == me();
+    }
+
+    match /sessions/{sid} {
+      function session() {
+        return get(sessionPath(sid)).data;
+      }
+
+      function grantPath() {
+        return /databases/$(database)/documents/sessions/$(sid)/grants/$(request.auth.uid);
+      }
+
+      // Joined with the current invitation (rotating the link bumps joinGeneration).
+      function hasCurrentGrant(s) {
+        return signedIn()
+          && exists(grantPath())
+          && get(grantPath()).data.joinGeneration == s.joinGeneration;
+      }
+
+      function isOwnerOf(data) {
+        return isInstructor() && data.ownerUid == me();
+      }
+
+      // presenterStudentIds is kept by the console so students can find the sessions they present in.
+      allow read: if isOwnerOf(resource.data) || hasCurrentGrant(resource.data)
+        || (isStudent() && studentId() in resource.data.get('presenterStudentIds', []));
+      allow create: if isOwnerOf(request.resource.data)
+        && request.resource.data.state == 'draft'
+        && request.resource.data.joinGeneration == 0
+        && request.resource.data.resultsRevision == 0;
+      allow update: if isOwnerOf(resource.data)
+        && request.resource.data.ownerUid == resource.data.ownerUid
+        && request.resource.data.classId == resource.data.classId
+        && request.resource.data.state in ['draft', 'open', 'closed'];
+      allow delete: if isOwnerOf(resource.data);
+
+      // The join token in plain text, so the projector QR can be shown again. Owner only.
+      match /private/{docId} {
+        allow read, write: if ownsSession(sid);
+      }
+
+      match /publications/{presenterId} {
+        allow read, write: if ownsSession(sid);
+      }
+
+      match /presenters/{presenterId} {
+        function isMine() {
+          return isStudent() && resource.data.studentId == studentId();
+        }
+
+        // A download URL for an image in this presenter's own Storage folder (storage.rules lets
+        // only them upload there). Firebase's host in production, the Storage emulator in dev; the
+        // app's CSP only loads images from Firebase Storage anyway.
+        function validImageUrl(url) {
+          return url is string && url.size() <= 1000
+            && url.matches('(https://firebasestorage[.]googleapis[.]com|http://[^/:]+:9198)/v0/b/[^/]+/o/sessions%2F'
+              + sid + '%2Fpresenters%2F' + presenterId + '%2F[A-Za-z0-9_-]+[.]jpg[?]alt=media(&token=[-0-9a-f]+)?');
+        }
+
+        // https only, printable ASCII (the client encodes anything else: normalizeProjectUrl).
+        function validProjectUrl(url) {
+          return url is string && url.size() <= 300 && url.matches('https://[!-~]+');
+        }
+
+        // The presenter's own edits (#/me): only these fields, within the limits
+        // (src/data/validation.ts), while the session is draft or open, stamped studentEditedAt.
+        function validStudentEdit() {
+          let r = request.resource.data;
+          return isMine()
+            && session().state in ['draft', 'open']
+            && r.diff(resource.data).affectedKeys().hasOnly(['displayName', 'projectTitle', 'description', 'projectUrl', 'imageUrl', 'studentEditedAt'])
+            && (!('projectUrl' in r) || validProjectUrl(r.projectUrl))
+            && (!('imageUrl' in r) || validImageUrl(r.imageUrl))
+            && validText(r.displayName, 1, 100)
+            && (!('projectTitle' in r) || validText(r.projectTitle, 1, 150))
+            && (!('description' in r) || validText(r.description, 1, 280))
+            && r.studentEditedAt == request.time;
+        }
+
+        allow read: if ownsSession(sid) || isMine() || (hasCurrentGrant(session()) && resource.data.active == true);
+        allow create, delete: if ownsSession(sid);
+        allow update: if ownsSession(sid) || validStudentEdit();
+      }
+
+      match /grants/{uid} {
+        allow read: if (signedIn() && uid == me()) || ownsSession(sid);
+        // Joining: only with the session's current token, while it's open.
+        allow create, update: if signedIn() && uid == me()
+          && request.resource.data.keys().hasOnly(['token', 'joinGeneration', 'joinedAt'])
+          && session().state == 'open'
+          && request.resource.data.joinGeneration == session().joinGeneration
+          && request.resource.data.token == get(/databases/$(database)/documents/sessions/$(sid)/private/join).data.token
+          && request.resource.data.joinedAt == request.time;
+        allow delete: if ownsSession(sid);
+      }
+
+      match /reviews/{reviewId} {
+        // Each key listed in req must have a non-null value in sc (scores or answers). Rules
+        // have no loops, so this is unrolled; MAX_CRITERIA in src/data/rubric.ts is 12.
+        function requiredScored(sc, req) {
+          return req.size() <= 12
+            && (req.size() < 1 || sc.get(req[0], null) != null)
+            && (req.size() < 2 || sc.get(req[1], null) != null)
+            && (req.size() < 3 || sc.get(req[2], null) != null)
+            && (req.size() < 4 || sc.get(req[3], null) != null)
+            && (req.size() < 5 || sc.get(req[4], null) != null)
+            && (req.size() < 6 || sc.get(req[5], null) != null)
+            && (req.size() < 7 || sc.get(req[6], null) != null)
+            && (req.size() < 8 || sc.get(req[7], null) != null)
+            && (req.size() < 9 || sc.get(req[8], null) != null)
+            && (req.size() < 10 || sc.get(req[9], null) != null)
+            && (req.size() < 11 || sc.get(req[10], null) != null)
+            && (req.size() < 12 || sc.get(req[11], null) != null);
+        }
+
+        // Scores must use exactly the session's questions (rubricKeys, written by the console with
+        // the rubric; older sessions have none and use the standard six), each null ("Not
+        // observed") or 1–5, with at least minNumeric scored and every requiredKeys question scored.
+        function validScores(sc, s) {
+          let keys = s.get('rubricKeys', ['clarity', 'materials', 'project', 'delivery', 'understanding', 'timing']);
+          return sc is map
+            && keys is list && keys.size() >= 1 && keys.size() <= 12
+            && sc.keys().hasOnly(keys) && sc.keys().hasAll(keys)
+            && sc.values().removeAll([null, 1, 2, 3, 4, 5]).size() == 0
+            && sc.values().removeAll([null]).size() >= s.get('minNumeric', 4)
+            && requiredScored(sc, s.get('requiredKeys', []));
+        }
+
+        // Yes/no answers: exactly the session's yesNoKeys (none on older sessions), each true,
+        // false or null ("Not observed"), and every requiredYesNoKeys question answered.
+        function validAnswers(a, s) {
+          let keys = s.get('yesNoKeys', []);
+          return a is map
+            && keys is list && keys.size() <= 12
+            && a.keys().hasOnly(keys) && a.keys().hasAll(keys)
+            && a.values().removeAll([null, true, false]).size() == 0
+            && requiredScored(a, s.get('requiredYesNoKeys', []));
+        }
+
+        // One short answer: null (left empty) or trimmed text of 1–200 code points.
+        function validShortAnswer(v) {
+          return v == null || validText(v, 1, 200);
+        }
+
+        // Short answers: exactly the session's textKeys (none on older sessions), each checked
+        // above, and every requiredTextKeys question answered. Unrolled; MAX_TEXT_QUESTIONS is 3.
+        function validTexts(t, s) {
+          let keys = s.get('textKeys', []);
+          return t is map
+            && keys is list && keys.size() <= 3
+            && t.keys().hasOnly(keys) && t.keys().hasAll(keys)
+            && (keys.size() < 1 || validShortAnswer(t[keys[0]]))
+            && (keys.size() < 2 || validShortAnswer(t[keys[1]]))
+            && (keys.size() < 3 || validShortAnswer(t[keys[2]]))
+            && requiredScored(t, s.get('requiredTextKeys', []));
+        }
+
+        function validNewReview() {
+          let r = request.resource.data;
+          // texts is optional (left out when the session has no short-answer questions).
+          let keys = ['presenterId', 'participantUid', 'overall', 'scores', 'answers', 'feedback', 'idempotencyKey', 'createdAt'];
+          let s = session();
+          let presenter = /databases/$(database)/documents/sessions/$(sid)/presenters/$(r.presenterId);
+          return signedIn()
+            && r.keys().hasOnly(keys.concat(['texts'])) && r.keys().hasAll(keys)
+            && r.participantUid == me()
+            && r.presenterId is string
+            && reviewId == r.presenterId + '_' + me()
+            && s.state == 'open'
+            && hasCurrentGrant(s)
+            && exists(presenter) && get(presenter).data.active == true
+            && validScores(r.scores, s)
+            && validAnswers(r.answers, s)
+            && validTexts(r.get('texts', {}), s)
+            && r.overall is int && r.overall >= 1 && r.overall <= 5
+            && r.feedback is string && r.feedback == r.feedback.trim()
+            && codePoints(r.feedback) >= 10 && codePoints(r.feedback) <= 500
+            && r.idempotencyKey is string && r.idempotencyKey.size() >= 16 && r.idempotencyKey.size() <= 64
+            && r.createdAt == request.time;
+        }
+
+        // Owner moderation: only the moderation field, a reason when hiding/excluding, and
+        // the session's resultsRevision bumped in the same batch.
+        function validModeration() {
+          let m = request.resource.data.moderation;
+          return request.resource.data.diff(resource.data).affectedKeys().hasOnly(['moderation'])
+            && m.keys().hasOnly(['commentHidden', 'excluded', 'reason', 'updatedBy', 'updatedAt'])
+            && m.keys().hasAll(['commentHidden', 'excluded', 'reason', 'updatedBy', 'updatedAt'])
+            && m.commentHidden is bool && m.excluded is bool
+            && m.reason is string && m.reason.size() <= 500
+            && (!(m.commentHidden || m.excluded) || m.reason.trim().size() > 0)
+            && m.updatedBy == me()
+            && m.updatedAt == request.time
+            && getAfter(sessionPath(sid)).data.resultsRevision == get(sessionPath(sid)).data.resultsRevision + 1;
+        }
+
+        allow get: if ownsSession(sid)
+          || (signedIn() && reviewId.matches('.+_' + me()) && (resource == null || resource.data.participantUid == me()));
+        allow list: if ownsSession(sid) || (signedIn() && resource.data.participantUid == me());
+        allow create: if validNewReview();
+        allow update: if ownsSession(sid) && validModeration(); // reviews are final otherwise
+        allow delete: if ownsSession(sid);
+      }
+    }
+  }
+}

@@ -1,0 +1,37 @@
+{
+  "name": "presentation-review",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc -b && vite build",
+    "preview": "vite preview",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "emulators": "node scripts/emulators.mjs",
+    "dev:all": "node scripts/dev-all.mjs",
+    "deploy": "npm run build && firebase deploy --project prod",
+    "deploy:rules": "firebase deploy --project prod --only firestore:rules,storage",
+    "test:rules": "vitest run --config vitest.rules.config.ts",
+    "test:e2e": "playwright test"
+  },
+  "dependencies": {
+    "firebase": "^12.19.0",
+    "qrcode-generator": "^2.0.4",
+    "react": "^19.3.0",
+    "react-dom": "^19.3.0"
+  },
+  "devDependencies": {
+    "@firebase/rules-unit-testing": "^5.0.2",
+    "@playwright/test": "^1.49.1",
+    "@types/node": "^20.19.43",
+    "@types/react": "^19.3.0",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^4.7.0",
+    "firebase-tools": "^15.32.0",
+    "typescript": "5.9",
+    "vite": "^6.4.3",
+    "vitest": "^3.2.7"
+  }
+}

@@ -1,0 +1,38 @@
+.dist {
+    display: grid;
+    gap: 3px;
+    min-width: 140px;
+}
+
+.dist__row {
+    display: grid;
+    grid-template-columns: 1.2em 1fr 2.2em;
+    align-items: center;
+    gap: 6px;
+    font-size: 0.8rem;
+    font-variant-numeric: tabular-nums;
+}
+
+.dist__score {
+    color: var(--text-muted);
+    font-weight: 800;
+    text-align: right;
+}
+
+.dist__track {
+    height: 9px;
+    border-radius: 99px;
+    background: var(--surface-2);
+    overflow: hidden;
+}
+
+.dist__bar {
+    display: block;
+    height: 100%;
+    border-radius: 99px;
+    background: var(--bar);
+}
+
+.dist__count {
+    color: var(--text-muted);
+}

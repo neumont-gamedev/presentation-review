@@ -1,0 +1,92 @@
+rules_version = '2';
+
+// Roster photos: only signed-in Neumont staff accounts can read (to get download URLs), upload or
+// delete them (student accounts are @student.neumont.edu, so they don't match). Reviewers see a
+// photo only through the download URL copied onto a session's presenter doc, which firestore.rules
+// shows only to reviewers holding a grant for that session.
+//
+// Presenters upload their own project images while the session is draft or open. Session owners
+// separately manage a session cover and presenter-specific presentation images. Reviewers see
+// session and presenter images through their grant-protected Firestore documents.
+service firebase.storage {
+  match /b/{bucket}/o {
+    match /classes/{classId}/photos/{file} {
+      allow read, delete: if isStaff();
+      allow create, update: if isStaff()
+        && request.resource.size < 2 * 1024 * 1024
+        && request.resource.contentType.matches('image/.*');
+    }
+
+    match /sessions/{sid}/cover/{file} {
+      function session() {
+        return firestore.get(/databases/(default)/documents/sessions/$(sid)).data;
+      }
+
+      function ownsSession() {
+        return request.auth != null && session().ownerUid == request.auth.uid;
+      }
+
+      allow read, delete: if ownsSession();
+      allow create: if resource == null && ownsSession()
+        && request.resource.size < 2 * 1024 * 1024
+        && ((file.matches('[A-Za-z0-9_-]{1,64}[.]jpg') && request.resource.contentType == 'image/jpeg')
+          || (file.matches('[A-Za-z0-9_-]{1,64}[.]png') && request.resource.contentType == 'image/png'));
+    }
+
+    match /sessions/{sid}/presenters/{pid} {
+      function session() {
+        return firestore.get(/databases/(default)/documents/sessions/$(sid)).data;
+      }
+
+      function ownsSession() {
+        return request.auth != null && session().ownerUid == request.auth.uid;
+      }
+
+      function isPresenter() {
+        return isStudent()
+          && firestore.get(/databases/(default)/documents/sessions/$(sid)/presenters/$(pid)).data.studentId == studentId();
+      }
+
+      function editable() {
+        return session().state in ['draft', 'open'];
+      }
+
+      match /{file} {
+        allow read: if ownsSession() || isPresenter();
+        allow delete: if ownsSession() || (isPresenter() && editable());
+        // New files only (the app re-encodes to JPEG and never overwrites).
+        allow create: if resource == null && isPresenter() && editable()
+          && file.matches('[A-Za-z0-9_-]{1,64}[.]jpg')
+          && request.resource.size < 2 * 1024 * 1024
+          && request.resource.contentType == 'image/jpeg';
+      }
+
+      match /presentation/{file} {
+        allow read: if ownsSession() || isPresenter();
+        allow delete: if ownsSession();
+        // Only the owner can add a new, resized JPEG; presenters cannot replace or remove it.
+        allow create: if resource == null && ownsSession()
+          && file.matches('[A-Za-z0-9_-]{1,64}[.]jpg')
+          && request.resource.size < 2 * 1024 * 1024
+          && request.resource.contentType == 'image/jpeg';
+      }
+    }
+
+    function isStaff() {
+      return request.auth != null
+        && request.auth.token.email_verified == true
+        && request.auth.token.email.matches('.*@neumont[.]edu$');
+    }
+
+    // Same as firestore.rules: the roster id is the student email's username.
+    function isStudent() {
+      return request.auth != null
+        && request.auth.token.email_verified == true
+        && request.auth.token.email.lower().matches('[^@]+@student[.]neumont[.]edu');
+    }
+
+    function studentId() {
+      return request.auth.token.email.lower().split('@')[0];
+    }
+  }
+}

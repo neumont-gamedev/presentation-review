@@ -1,0 +1,23 @@
+# Student data (real names and photos) — never commit
+/roster-source/
+/roster/
+
+node_modules/
+dist/
+*.local
+*.tsbuildinfo
+.firebase/
+firebase-debug.log
+firestore-debug.log
+storage-debug.log
+ui-debug.log
+
+# Local emulator data (contains imported student photos)
+.emulator-data/
+.env.local
+# Temporary emulator export folders (contain student data)
+firebase-export-*/
+
+# Playwright output
+/test-results/
+/playwright-report/
